@@ -1,3 +1,9 @@
+# vvarp
+
+A personal fork of [Warp](https://www.warp.dev). The upstream README is preserved below for context — fork-specific build steps are in [Building the Repo Locally](#building-the-repo-locally).
+
+---
+
 <a href="https://www.warp.dev">
     <img width="1024" alt="Warp Agentic Development Environment product preview" src="https://github.com/user-attachments/assets/9976b2da-2edd-4604-a36c-8fd53719c6d4" />
 </a>
@@ -72,7 +78,7 @@ Once filed, a Warp maintainer reviews the issue and may apply a readiness label:
 
 ### Building the Repo Locally
 
-To build and run Warp from source:
+To build and run vvarp from source:
 
 ```bash
 ./script/bootstrap   # platform-specific setup
