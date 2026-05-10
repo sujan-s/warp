@@ -1,14 +1,22 @@
-#[path = "channel_config.rs"]
-mod channel_config;
-
 use anyhow::Result;
 use warp_core::{
-    channel::{Channel, ChannelState},
-    features,
+    channel::{Channel, ChannelConfig, ChannelState, OzConfig, WarpServerConfig},
+    features, AppId,
 };
 
 fn main() -> Result<()> {
-    let config = channel_config::load_config!("local");
+    // Hardcoded channel config so vvarp builds without the private
+    // warp-channel-config tool that upstream uses for internal channels.
+    let config = ChannelConfig {
+        app_id: AppId::new("dev", "sujan", "vvarp"),
+        logfile_name: "vvarp.log".into(),
+        server_config: WarpServerConfig::production(),
+        oz_config: OzConfig::production(),
+        telemetry_config: None,
+        crash_reporting_config: None,
+        autoupdate_config: None,
+        mcp_static_config: None,
+    };
 
     let mut state = ChannelState::new(Channel::Local, config)
         .with_additional_features(features::DEBUG_FLAGS)
