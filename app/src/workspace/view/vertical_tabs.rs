@@ -284,7 +284,7 @@ fn pane_row_background(
         };
         Some(color.with_opacity(opacity))
     } else if is_selected {
-        Some(internal_colors::fg_overlay_2(theme))
+        Some(internal_colors::accent_overlay_2(theme))
     } else if is_being_dragged || is_hovered {
         Some(internal_colors::fg_overlay_1(theme))
     } else {
@@ -349,7 +349,7 @@ fn render_pane_row_element(
 
         container
             .with_border(Border::all(1.).with_border_fill(if is_selected {
-                internal_colors::fg_overlay_3(theme).into()
+                internal_colors::accent_overlay_3(theme).into()
             } else {
                 ElementFill::None
             }))

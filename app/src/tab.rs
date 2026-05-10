@@ -1346,7 +1346,7 @@ impl<'a> TabComponent<'a> {
                     }
                 }
             } else if is_active {
-                internal_colors::fg_overlay_2(theme).into()
+                internal_colors::accent_overlay_2(theme).into()
             } else if is_hovered {
                 internal_colors::fg_overlay_1(theme).into()
             } else {
@@ -1354,7 +1354,7 @@ impl<'a> TabComponent<'a> {
             };
 
             let border = if is_active {
-                internal_colors::fg_overlay_2(theme)
+                internal_colors::accent_overlay_3(theme)
             } else {
                 internal_colors::fg_overlay_1(theme)
             };
@@ -1381,7 +1381,9 @@ impl<'a> TabComponent<'a> {
                 coloru_with_opacity(theme.surface_3().into(), tab_opacity).into()
             };
 
-            let border = if is_active || is_hovered {
+            let border = if is_active {
+                internal_colors::accent_overlay_3(theme)
+            } else if is_hovered {
                 internal_colors::fg_overlay_2(theme)
             } else {
                 internal_colors::fg_overlay_1(theme)
