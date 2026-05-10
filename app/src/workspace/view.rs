@@ -929,6 +929,8 @@ pub struct Workspace {
     traffic_light_mouse_states: TrafficLightMouseStates,
     tab_rename_editor: ViewHandle<EditorView>,
     pane_rename_editor: ViewHandle<EditorView>,
+    window_name: Option<String>,
+    window_name_editor: ViewHandle<EditorView>,
     vertical_tabs_search_input: ViewHandle<EditorView>,
     tips_completed: ModelHandle<TipsCompleted>,
     user_default_shell_unsupported_banner_model_handle: ModelHandle<BannerState>,
@@ -1292,6 +1294,21 @@ impl Workspace {
         editor
     }
 
+    fn window_name_editor(ctx: &mut ViewContext<Self>) -> ViewHandle<EditorView> {
+        let editor = ctx.add_typed_action_view(|ctx| {
+            let appearance = Appearance::as_ref(ctx);
+            let options = SingleLineEditorOptions {
+                text: TextOptions::ui_text(Some(appearance.ui_font_size()), appearance),
+                ..Default::default()
+            };
+            EditorView::single_line(options, ctx)
+        });
+        ctx.subscribe_to_view(&editor, move |me, _, event, ctx| {
+            me.handle_window_name_editor_event(event, ctx);
+        });
+        editor
+    }
+
     fn pane_rename_editor(ctx: &mut ViewContext<Self>) -> ViewHandle<EditorView> {
         let editor = ctx.add_typed_action_view(|ctx| {
             let appearance = Appearance::as_ref(ctx);
@@ -1393,6 +1410,54 @@ impl Workspace {
             self.current_workspace_state.clear_pane_being_renamed();
             self.clear_pane_name_editor(ctx);
             self.focus_pane(locator, ctx);
+            ctx.notify();
+        }
+    }
+
+    pub fn handle_window_name_editor_event(
+        &mut self,
+        event: &EditorEvent,
+        ctx: &mut ViewContext<Self>,
+    ) {
+        if self.current_workspace_state.is_window_name_being_edited() {
+            match event {
+                EditorEvent::Blurred | EditorEvent::Enter => self.finish_window_name_edit(ctx),
+                EditorEvent::Escape => self.cancel_window_name_edit(ctx),
+                _ => {}
+            }
+        }
+    }
+
+    fn start_window_name_edit(&mut self, ctx: &mut ViewContext<Self>) {
+        self.current_workspace_state.set_window_name_being_edited();
+        let initial = self.window_name.clone().unwrap_or_default();
+        self.window_name_editor.update(ctx, move |editor, ctx| {
+            editor.clear_buffer_and_reset_undo_stack(ctx);
+            editor.insert_selected_text(&initial, ctx);
+        });
+        ctx.focus(&self.window_name_editor);
+        ctx.notify();
+    }
+
+    fn finish_window_name_edit(&mut self, ctx: &mut ViewContext<Self>) {
+        if !self.current_workspace_state.is_window_name_being_edited() {
+            return;
+        }
+        self.current_workspace_state.clear_window_name_being_edited();
+        let text = self.window_name_editor.as_ref(ctx).buffer_text(ctx);
+        let trimmed = text.trim();
+        self.window_name = if trimmed.is_empty() {
+            None
+        } else {
+            Some(trimmed.to_string())
+        };
+        self.update_window_title(ctx);
+        ctx.notify();
+    }
+
+    fn cancel_window_name_edit(&mut self, ctx: &mut ViewContext<Self>) {
+        if self.current_workspace_state.is_window_name_being_edited() {
+            self.current_workspace_state.clear_window_name_being_edited();
             ctx.notify();
         }
     }
@@ -3087,6 +3152,8 @@ impl Workspace {
             traffic_light_mouse_states: Default::default(),
             tab_rename_editor: Self::tab_rename_editor(ctx),
             pane_rename_editor: Self::pane_rename_editor(ctx),
+            window_name: None,
+            window_name_editor: Self::window_name_editor(ctx),
             vertical_tabs_search_input: Self::vertical_tabs_search_input(ctx),
             tips_completed,
             user_default_shell_unsupported_banner_model_handle,
@@ -5081,7 +5148,11 @@ impl Workspace {
         };
         let tab_title = tab.pane_group.as_ref(ctx).display_title(ctx);
 
-        let window_title = truncate_from_end(&tab_title, MAX_WINDOW_TITLE_LENGTH);
+        let derived = truncate_from_end(&tab_title, MAX_WINDOW_TITLE_LENGTH);
+        let window_title = match &self.window_name {
+            Some(name) => format!("{name} — {derived}"),
+            None => derived,
+        };
 
         let window_id = ctx.window_id();
         ctx.windows().set_window_title(window_id, &window_title);
@@ -17269,6 +17340,55 @@ impl Workspace {
         .finish()
     }
 
+    fn render_window_name_label(
+        &self,
+        appearance: &Appearance,
+        _ctx: &AppContext,
+    ) -> Box<dyn Element> {
+        let theme = appearance.theme();
+        let font_family = appearance.ui_font_family();
+        let font_size = appearance.ui_font_size();
+
+        if self.current_workspace_state.is_window_name_being_edited() {
+            Container::new(
+                ConstrainedBox::new(ChildView::new(&self.window_name_editor).finish())
+                    .with_max_width(200.0)
+                    .with_min_width(120.0)
+                    .finish(),
+            )
+            .with_horizontal_padding(8.)
+            .finish()
+        } else {
+            let display = self
+                .window_name
+                .clone()
+                .unwrap_or_else(|| "Untitled".to_string());
+            let bg = theme.background().into_solid();
+            let color = if self.window_name.is_some() {
+                internal_colors::text_main(theme, bg)
+            } else {
+                internal_colors::text_disabled(theme, bg)
+            };
+            Hoverable::new(
+                self.mouse_states.window_name_label.clone(),
+                move |_state| {
+                    Container::new(
+                        Text::new_inline(display.clone(), font_family, font_size)
+                            .with_color(color)
+                            .finish(),
+                    )
+                    .with_horizontal_padding(8.)
+                    .finish()
+                },
+            )
+            .on_click(|ctx, _, _| {
+                ctx.dispatch_typed_action(WorkspaceAction::StartWindowNameEdit);
+            })
+            .with_cursor(Cursor::PointingHand)
+            .finish()
+        }
+    }
+
     fn render_tools_panel_button(
         &self,
         appearance: &Appearance,
@@ -17681,6 +17801,9 @@ impl Workspace {
         // Check if vertical tabs mode is active
         let vertical_tabs_active =
             FeatureFlag::VerticalTabs.is_enabled() && *TabSettings::as_ref(ctx).use_vertical_tabs;
+
+        // Window name label appears at the left, before any toolbar buttons.
+        tab_bar.add_child(self.render_window_name_label(appearance, ctx));
 
         // Render config-driven left-side toolbar buttons (both horizontal and vertical tabs)
         let knowledge_center_closed = true;
@@ -20383,6 +20506,7 @@ impl TypedActionView for Workspace {
             MoveTabRight(index) => self.move_tab(*index, TabMovement::Right, ctx),
             RenameTab(index) => self.rename_tab(*index, ctx),
             ResetTabName(index) => self.clear_tab_name(*index, ctx),
+            StartWindowNameEdit => self.start_window_name_edit(ctx),
             RenamePane(locator) => self.rename_pane(*locator, ctx),
             ResetPaneName(locator) => self.clear_pane_name(*locator, ctx),
             RenameActiveTab => self.rename_tab(self.active_tab_index, ctx),

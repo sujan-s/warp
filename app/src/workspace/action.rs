@@ -109,6 +109,7 @@ pub enum WorkspaceAction {
     MoveTabRight(usize),
     RenameTab(usize),
     ResetTabName(usize),
+    StartWindowNameEdit,
     RenamePane(PaneViewLocator),
     ResetPaneName(PaneViewLocator),
     RenameActiveTab,
@@ -975,6 +976,7 @@ impl WorkspaceAction {
             #[cfg(feature = "local_fs")]
             FileDeleted { .. } => false, // File deletion doesn't change workspace state
             OpenEnvironmentManagementPane => false,
+            StartWindowNameEdit => false,
             #[cfg(target_os = "linux")]
             DismissWaylandCrashRecoveryBannerAndOpenLink => false,
             #[cfg(target_family = "wasm")]

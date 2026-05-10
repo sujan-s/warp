@@ -42,6 +42,7 @@ pub(super) struct WorkspaceMouseStates {
     pub(super) session_config_tab_config_chip_close: MouseStateHandle,
     pub(super) tools_panel_icon: MouseStateHandle,
     pub(super) title_bar_search_bar: MouseStateHandle,
+    pub(super) window_name_label: MouseStateHandle,
     #[cfg(target_family = "wasm")]
     pub(super) warp_logo: MouseStateHandle,
 }
@@ -129,6 +130,7 @@ pub struct WorkspaceState {
     pub is_transcript_details_panel_open: bool,
     tab_being_renamed: Option<usize>, // The index of the tab being renamed
     pane_being_renamed: Option<PaneViewLocator>,
+    is_window_name_being_edited: bool,
 }
 
 impl WorkspaceState {
@@ -146,6 +148,7 @@ impl WorkspaceState {
             || self.is_changelog_modal_open
             || self.tab_being_renamed.is_some()
             || self.pane_being_renamed.is_some()
+            || self.is_window_name_being_edited
             || self.is_reward_modal_open
             || self.is_launch_config_save_modal_open
             || self.is_command_search_open
@@ -187,6 +190,7 @@ impl WorkspaceState {
         self.is_changelog_modal_open = false;
         self.tab_being_renamed = None;
         self.pane_being_renamed = None;
+        self.is_window_name_being_edited = false;
         self.is_reward_modal_open = false;
         self.is_launch_config_save_modal_open = false;
         self.is_command_search_open = false;
@@ -238,6 +242,18 @@ impl WorkspaceState {
 
     pub fn tab_being_renamed(&self) -> Option<usize> {
         self.tab_being_renamed
+    }
+
+    pub fn is_window_name_being_edited(&self) -> bool {
+        self.is_window_name_being_edited
+    }
+
+    pub fn set_window_name_being_edited(&mut self) {
+        self.is_window_name_being_edited = true;
+    }
+
+    pub fn clear_window_name_being_edited(&mut self) {
+        self.is_window_name_being_edited = false;
     }
 
     pub fn is_pane_being_renamed(&self, pane: PaneViewLocator) -> bool {
